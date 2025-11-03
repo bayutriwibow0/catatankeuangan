@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trinity Household Finance — Personal Ledger</title>
+  <style>
+    /* --- Simple premium-minimal CSS --- */
+    :root{
+      --bg:#ffffff; --card:#fff; --accent:#5A2A82; --accent-2:#F37021; --muted:#666;
+      --success:#1b9e5b; --danger:#d9534f;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#fafafa 0%, #fff 100%);color:#111}
+    .wrap{max-width:980px;margin:28px auto;padding:22px}
+    header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+    .logo{width:56px;height:56px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:20px}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(16,24,40,0.04)}
+    .small{font-size:13px;color:var(--muted)}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn-primary{background:var(--accent);color:white}
+    .btn-accent{background:var(--accent-2);color:white}
+    .btn-ghost{background:transparent;border:1px solid #eee}
+    label{display:block;font-size:13px;margin-bottom:6px;color:#333}
+    input[type=text], input[type=number], input[type=date], select, textarea{
+      width:100%;padding:8px 10px;border-radius:8px;border:1px solid #e6e6e6;box-sizing:border-box;font-size:14px;margin-bottom:10px;
+    }
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    thead th{font-size:12px;text-align:left;color:var(--muted);padding:8px 6px;border-bottom:1px dashed #eee}
+    tbody td{padding:10px 6px;border-bottom:1px solid #faf0f0}
+    .muted{color:var(--muted);font-size:13px}
+    .right{text-align:right}
+    .balance{font-size:18px;font-weight:700}
+    .income{color:var(--success)}
+    .expense{color:var(--danger)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .footer-note{font-size:12px;color:var(--muted);margin-top:10px}
+    .top-actions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .hidden{display:none}
+    .flex{display:flex;gap:8px;align-items:center}
+    .chip{padding:6px 10px;background:#f6f6fb;color:var(--accent);border-radius:999px;font-weight:600}
+    .danger{background:var(--danger);color:white}
+    .success{background:var(--success);color:white}
+    @media(max-width:880px){.grid{grid-template-columns:1fr;}.card{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">TC</div>
+      <div>
+        <h1>Trinity Household Finance</h1>
+        <p class="lead">Catat pemasukan & pengeluaran rumah tangga — aman, gratis, dan offline.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <!-- Add / Edit Form (protected) -->
+        <div class="card" id="auth-area">
+          <div id="auth-setup">
+            <h3 style="margin-top:0">Keamanan Akses</h3>
+            <p class="small">Buat password untuk mengamankan akses penginputan dan perubahan data. Password disimpan sebagai hash di browser Anda.</p>
+            <div id="first-setup" class="hidden">
+              <label>Set Password Baru</label>
+              <input id="pw-new" type="password" placeholder="Masukkan password...">
+              <input id="pw-new-confirm" type="password" placeholder="Konfirmasi password...">
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-primary" id="btn-set-password">Buat Password</button>
+                <button class="btn btn-ghost" id="btn-skip-setup">Lewati (hanya tampilan)</button>
+              </div>
+            </div>
+
+            <div id="auth-login" class="hidden">
+              <label>Login</label>
+              <input id="pw-login" type="password" placeholder="Masukkan password...">
+              <div style="display:flex; gap:8px">
+                <button class="btn btn-primary" id="btn-login">Login</button>
+                <button class="btn btn-ghost" id="btn-clear-password">Hapus Password</button>
+              </div>
+            </div>
+
+            <div id="auth-status" class="hidden">
+              <p class="small">Status: <span id="status-text">Not logged</span></p>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button class="btn btn-primary hidden" id="btn-logout">Logout</button>
+                <button class="btn btn-ghost" id="btn-change-password">Ganti Password</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="top-actions">
+            <div>
+              <span class="chip">Saldo</span>
+              <div id="summary" style="display:inline-block;margin-left:10px">
+                <div class="muted">Pemasukan: <span id="total-income">Rp 0</span></div>
+                <div class="muted">Pengeluaran: <span id="total-expense">Rp 0</span></div>
+                <div class="balance">Saldo: <span id="balance">Rp 0</span></div>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="btn btn-accent" id="btn-open-form">+ Tambah Transaksi</button>
+              <button class="btn btn-ghost" id="btn-export">Ekspor CSV</button>
+              <button class="btn btn-ghost" id="btn-clear-all">Hapus Semua</button>
+            </div>
+          </div>
+
+          <div id="form-area" class="hidden" style="margin-top:12px">
+            <h4 style="margin:6px 0">Form Transaksi</h4>
+            <input id="tx-id" type="hidden">
+            <label>Tipe</label>
+            <select id="tx-type"><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select>
+            <label>Kategori</label>
+            <input id="tx-category" type="text" placeholder="misal: Gaji, Belanja, Tagihan listrik">
+            <label>Jumlah (IDR)</label>
+            <input id="tx-amount" type="number" placeholder="100000">
+            <label>Tanggal</label>
+            <input id="tx-date" type="date">
+            <label>Catatan (opsional)</label>
+            <textarea id="tx-note" rows="2" placeholder="Catatan..."></textarea>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary" id="btn-save">Simpan</button>
+              <button class="btn btn-ghost" id="btn-cancel">Batal</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label>Filter</label>
+            <div style="display:flex;gap:8px">
+              <input id="filter-from" type="date">
+              <input id="filter-to" type="date">
+              <input id="filter-cat" placeholder="Kategori">
+              <button class="btn btn-ghost" id="btn-filter">Terapkan</button>
+              <button class="btn btn-ghost" id="btn-reset-filter">Reset</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;max-height:420px;overflow:auto">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th class="right">Jumlah</th><th></th></tr></thead>
+              <tbody id="tx-table"></tbody>
+            </table>
+          </div>
+
+          <p class="footer-note">Data tersimpan secara lokal di browser Anda (IndexedDB). Gunakan fitur ekspor CSV untuk backup.</p>
+        </div>
+      </div>
+
+      <!-- Right column: Info & Quick stats -->
+      <aside>
+        <div class="card">
+          <h3 style="margin-top:0">Ringkasan Cepat</h3>
+          <p class="small">Informasi ringkas dan tindakan cepat.</p>
+          <div style="margin-top:10px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="muted">Jumlah Transaksi</div><div id="count-tx">0</div></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="muted">Pemasukan (Total)</div><div id="sum-income">Rp 0</div></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="muted">Pengeluaran (Total)</div><div id="sum-expense">Rp 0</div></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="muted">Saldo</div><div id="sum-balance">Rp 0</div></div>
+          </div>
+          <hr/>
+          <div style="display:flex;gap:8px;flex-direction:column">
+            <button class="btn btn-primary" id="btn-sample">Tambah Sample Data</button>
+            <button class="btn btn-ghost" id="btn-import-csv">Import CSV (tidak tersedia)</button>
+            <div class="small">Import CSV belum tersedia di versi offline ini. Gunakan ekspor CSV sebagai backup.</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h4 style="margin:6px 0">Keamanan & Backup</h4>
+          <p class="small">Password untuk mengubah data disimpan sebagai hash (SHA-256) di perangkat Anda. Jika lupa password, Anda dapat menghapus password (akan mengizinkan akses tanpa password) atau reset data.</p>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button class="btn btn-ghost" id="btn-reset-data">Reset Data</button>
+            <button class="btn btn-ghost" id="btn-show-help">Cara Pakai</button>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+
+  </div>
+
+<script>
+/* ---------------------------
+  Simple IndexedDB CRUD + Password protection (client-only)
+  Author: ChatGPT (generated)
+----------------------------*/
+
+const DB_NAME = 'trinity_household_db';
+const DB_STORE = 'transactions';
+let db = null;
+let loggedIn = false;
+
+/* --- Helper: format currency --- */
+function formatRupiah(n){
+  const v = Number(n)||0;
+  return v.toLocaleString('id-ID', {style:'currency', currency:'IDR', maximumFractionDigits:0});
+}
+
+/* --- Open / create IndexedDB --- */
+function openDb(){
+  return new Promise((resolve, reject)=>{
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e)=>{
+      const idb = e.target.result;
+      if(!idb.objectStoreNames.contains(DB_STORE)){
+        const os = idb.createObjectStore(DB_STORE, {keyPath: 'id', autoIncrement: true});
+        os.createIndex('date', 'date', {unique:false});
+        os.createIndex('category', 'category', {unique:false});
+      }
+    };
+    req.onsuccess = (e)=>{ db = e.target.result; resolve(db); };
+    req.onerror = (e)=> reject(e);
+  });
+}
+
+/* --- Add transaction --- */
+function addTx(tx){
+  return new Promise((res, rej)=>{
+    const t = db.transaction(DB_STORE, 'readwrite');
+    const store = t.objectStore(DB_STORE);
+    const req = store.add(tx);
+    req.onsuccess = ()=> res();
+    req.onerror = (e)=> rej(e);
+  });
+}
+
+/* --- Update tx --- */
+function updateTx(id, tx){
+  return new Promise((res, rej)=>{
+    const t = db.transaction(DB_STORE, 'readwrite');
+    const store = t.objectStore(DB_STORE);
+    tx.id = Number(id);
+    const req = store.put(tx);
+    req.onsuccess = ()=> res();
+    req.onerror = (e)=> rej(e);
+  });
+}
+
+/* --- Delete tx --- */
+function deleteTx(id){
+  return new Promise((res, rej)=>{
+    const t = db.transaction(DB_STORE, 'readwrite');
+    const store = t.objectStore(DB_STORE);
+    const req = store.delete(Number(id));
+    req.onsuccess = ()=> res();
+    req.onerror = (e)=> rej(e);
+  });
+}
+
+/* --- Get all tx --- */
+function getAllTx(){
+  return new Promise((res, rej)=>{
+    const t = db.transaction(DB_STORE, 'readonly');
+    const store = t.objectStore(DB_STORE);
+    const req = store.getAll();
+    req.onsuccess = ()=> res(req.result || []);
+    req.onerror = (e)=> rej(e);
+  });
+}
+
+/* --- Clear DB --- */
+function clearAll(){
+  return new Promise((res, rej)=>{
+    const t = db.transaction(DB_STORE, 'readwrite');
+    const store = t.objectStore(DB_STORE);
+    const req = store.clear();
+    req.onsuccess = ()=> res();
+    req.onerror = (e)=> rej(e);
+  });
+}
+
+/* --- Simple SHA-256 hash using Web Crypto --- */
+async function sha256Hex(str){
+  const enc = new TextEncoder();
+  const data = enc.encode(str);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const arr = Array.from(new Uint8Array(hash));
+  return arr.map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* --- Password handling: stored hash in localStorage key 'tc_pw' --- */
+async function hasPassword(){
+  return !!localStorage.getItem('tc_pw');
+}
+async function setPassword(pass){
+  const h = await sha256Hex(pass);
+  localStorage.setItem('tc_pw', h);
+}
+async function verifyPassword(pass){
+  const h = await sha256Hex(pass);
+  return h === localStorage.getItem('tc_pw');
+}
+function clearPassword(){
+  localStorage.removeItem('tc_pw');
+}
+
+/* --- UI helpers --- */
+function q(id){ return document.getElementById(id); }
+function hide(el){ el.classList.add('hidden'); }
+function show(el){ el.classList.remove('hidden'); }
+
+/* --- Render transactions --- */
+async function renderTransactions(filter={}){
+  const rows = q('tx-table');
+  rows.innerHTML = '';
+  const all = await getAllTx();
+  let filtered = all.slice();
+
+  if(filter.from){
+    filtered = filtered.filter(t=> t.date >= filter.from);
+  }
+  if(filter.to){
+    filtered = filtered.filter(t=> t.date <= filter.to);
+  }
+  if(filter.cat){
+    const c = filter.cat.toLowerCase();
+    filtered = filtered.filter(t=> (t.category||'').toLowerCase().includes(c));
+  }
+
+  // sort by date desc
+  filtered.sort((a,b)=> b.date.localeCompare(a.date));
+
+  let income = 0, expense = 0;
+  filtered.forEach(t=>{
+    if(t.type === 'income') income += Number(t.amount||0);
+    else expense += Number(t.amount||0);
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${t.date}</td>
+      <td>${t.category||'-'}</td>
+      <td>${(t.note||'')}</td>
+      <td class="right ${t.type==='income'?'income':'expense'}">${formatRupiah(t.amount)}</td>
+      <td style="width:120px">
+        <div style="display:flex;gap:6px;justify-content:flex-end">
+          <button class="btn btn-ghost" data-edit="${t.id}">Edit</button>
+          <button class="btn btn-ghost" data-del="${t.id}">Hapus</button>
+        </div>
+      </td>
+    `;
+    rows.appendChild(tr);
+  });
+
+  // if no filtered items, show placeholder
+  if(filtered.length === 0){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="5" class="muted">Belum ada transaksi.</td>`;
+    rows.appendChild(tr);
+  }
+
+  q('total-income').textContent = formatRupiah(income);
+  q('total-expense').textContent = formatRupiah(expense);
+  q('balance').textContent = formatRupiah(income-expense);
+
+  q('count-tx').textContent = (filtered.length);
+  q('sum-income').textContent = formatRupiah(income);
+  q('sum-expense').textContent = formatRupiah(expense);
+  q('sum-balance').textContent = formatRupiah(income-expense);
+}
+
+/* --- Wire up buttons & form --- */
+function setupUI(){
+  const btnOpen = q('btn-open-form'), formArea = q('form-area');
+  btnOpen.addEventListener('click', ()=>{
+    if(!loggedIn){ alert('Anda harus login untuk menambah transaksi.'); return; }
+    q('tx-id').value = '';
+    q('tx-type').value = 'expense';
+    q('tx-category').value = '';
+    q('tx-amount').value = '';
+    q('tx-date').value = new Date().toISOString().slice(0,10);
+    q('tx-note').value = '';
+    show(formArea);
+  });
+
+  q('btn-cancel').addEventListener('click', ()=> hide(formArea));
+
+  q('btn-save').addEventListener('click', async ()=>{
+    if(!loggedIn){ alert('Anda harus login untuk menyimpan.'); return; }
+    const id = q('tx-id').value;
+    const type = q('tx-type').value;
+    const category = q('tx-category').value.trim() || '(Umum)';
+    const amount = Number(q('tx-amount').value) || 0;
+    const date = q('tx-date').value || new Date().toISOString().slice(0,10);
+    const note = q('tx-note').value || '';
+
+    const tx = { type, category, amount, date, note, createdAt: new Date().toISOString() };
+    try{
+      if(id){
+        await updateTx(id, tx);
+      }else{
+        await addTx(tx);
+      }
+      hide(formArea);
+      await renderTransactions(currentFilter);
+    }catch(e){
+      console.error(e); alert('Gagal menyimpan data.');
+    }
+  });
+
+  q('tx-table').addEventListener('click', async (ev)=>{
+    const edit = ev.target.closest('[data-edit]');
+    const del = ev.target.closest('[data-del]');
+    if(edit){
+      const id = edit.getAttribute('data-edit');
+      // fetch item
+      const all = await getAllTx();
+      const t = all.find(x=> String(x.id) === String(id));
+      if(t){
+        if(!loggedIn){ alert('Login required'); return; }
+        q('tx-id').value = t.id;
+        q('tx-type').value = t.type;
+        q('tx-category').value = t.category;
+        q('tx-amount').value = t.amount;
+        q('tx-date').value = t.date;
+        q('tx-note').value = t.note;
+        show(q('form-area'));
+      }
+    }
+    if(del){
+      const id = del.getAttribute('data-del');
+      if(!loggedIn){ alert('Login required'); return; }
+      if(confirm('Hapus transaksi ini?')) {
+        await deleteTx(Number(id));
+        await renderTransactions(currentFilter);
+      }
+    }
+  });
+
+  q('btn-export').addEventListener('click', async ()=>{
+    const all = await getAllTx();
+    if(!all.length){ alert('Belum ada data untuk diekspor.'); return; }
+    const header = ['id','type','category','amount','date','note','createdAt'];
+    const csv = [header.join(',')].concat(all.map(r=> header.map(h=> {
+      const v = r[h] ?? '';
+      // escape quotes and commas
+      return `"${String(v).replace(/"/g,'""')}"`;
+    }).join(',')));
+    const blob = new Blob([csv.join('\n')], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `trinity_transactions_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  q('btn-clear-all').addEventListener('click', async ()=>{
+    if(!loggedIn){ alert('Login required'); return; }
+    if(confirm('Hapus semua data transaksi? Tindakan ini tidak bisa dibatalkan.')){
+      await clearAll();
+      await renderTransactions();
+    }
+  });
+
+  q('btn-filter').addEventListener('click', ()=>{
+    const f = { from: q('filter-from').value || null, to: q('filter-to').value || null, cat: q('filter-cat').value || '' };
+    if(f.from && f.to && f.from > f.to){ alert('Tanggal from tidak boleh lebih besar dari to'); return; }
+    currentFilter = f;
+    renderTransactions(currentFilter);
+  });
+  q('btn-reset-filter').addEventListener('click', ()=>{
+    q('filter-from').value = ''; q('filter-to').value=''; q('filter-cat').value='';
+    currentFilter = {};
+    renderTransactions(currentFilter);
+  });
+
+  q('btn-sample').addEventListener('click', async ()=>{
+    if(!loggedIn){ alert('Login required'); return; }
+    const sample = [
+      {type:'income', category:'Gaji', amount:8000000, date: '2025-10-01', note:'Gaji Bulanan'},
+      {type:'expense', category:'Belanja Bulanan', amount:1200000, date: '2025-10-03', note:'Supermarket'},
+      {type:'expense', category:'Listrik', amount:450000, date: '2025-10-07', note:'Tagihan PLN'},
+    ];
+    for(const s of sample) await addTx(s);
+    await renderTransactions();
+  });
+
+  q('btn-reset-data').addEventListener('click', async ()=>{
+    if(!loggedIn){ alert('Login required'); return; }
+    if(confirm('Reset semua data dan password? (semua akan terhapus)')){
+      await clearAll();
+      clearPassword();
+      location.reload();
+    }
+  });
+
+  // Auth UI
+  q('btn-set-password').addEventListener('click', async ()=>{
+    const p1 = q('pw-new').value;
+    const p2 = q('pw-new-confirm').value;
+    if(!p1 || p1.length < 4){ alert('Password minimal 4 karakter'); return; }
+    if(p1 !== p2){ alert('Konfirmasi password tidak cocok'); return; }
+    await setPassword(p1);
+    alert('Password tersimpan. Silakan login.');
+    showAuthUI();
+  });
+
+  q('btn-skip-setup').addEventListener('click', ()=>{
+    // allow using app without password (view only)
+    localStorage.removeItem('tc_pw');
+    showAuthUI();
+  });
+
+  q('btn-login').addEventListener('click', async ()=>{
+    const p = q('pw-login').value;
+    if(!p){ alert('Masukkan password'); return; }
+    const ok = await verifyPassword(p);
+    if(ok){ loggedIn = true; q('status-text').textContent = 'Logged in'; show(q('btn-logout')); hide(q('auth-login')); q('pw-login').value='';}
+    else alert('Password salah');
+  });
+
+  q('btn-logout').addEventListener('click', ()=>{
+    loggedIn = false; q('status-text').textContent='Not logged'; hide(q('btn-logout')); show(q('auth-login'));
+  });
+
+  q('btn-clear-password').addEventListener('click', ()=>{
+    if(confirm('Hapus password? Setelah dihapus, akses akan bebas (tanpa password).')){ clearPassword(); showAuthUI(); }
+  });
+
+  q('btn-change-password').addEventListener('click', async ()=>{
+    const old = prompt('Masukkan password lama (kosong = cancel)');
+    if(!old) return;
+    const ok = await verifyPassword(old);
+    if(!ok){ alert('Password lama salah'); return; }
+    const np = prompt('Masukkan password baru (minimal 4 karakter)');
+    if(!np || np.length<4){ alert('Password tidak valid'); return; }
+    await setPassword(np);
+    alert('Password berhasil diubah.');
+  });
+
+  q('btn-show-help').addEventListener('click', ()=> {
+    alert('Cara pakai singkat:\\n1) Buat password (atau lewati jika mau view-only).\\n2) Login untuk menambah/edit/hapus.\\n3) Gunakan Ekspor CSV untuk backup.');
+  });
+
+  // Edit / Delete handled in table listener
+
+}
+
+/* --- Current filter --- */
+let currentFilter = {};
+
+/* --- Initialize app --- */
+async function init(){
+  await openDb();
+  setupUI();
+
+  // Auth flow UI logic
+  const pwExists = await hasPassword();
+  const firstSetup = q('first-setup');
+  const authLogin = q('auth-login');
+  const authStatus = q('auth-status');
+  const authSetup = q('auth-setup');
+
+  if(!pwExists){
+    // show setup form
+    show(firstSetup);
+    hide(authLogin);
+    hide(authStatus);
+    show(q('first-setup'));
+    q('first-setup').classList.remove('hidden');
+  }else{
+    // show login
+    show(authLogin);
+    hide(firstSetup);
+    hide(authStatus);
+    q('auth-login').classList.remove('hidden');
+  }
+
+  // always show status area
+  show(q('auth-status'));
+  q('status-text').textContent = 'Not logged';
+
+  // place logo on every page? (not necessary here)
+
+  // initial render
+  await renderTransactions();
+}
+
+/* Run */
+init();
+
+/* --- Prevent dangerous accidental behaviors: warn on export attempt of import not implemented --- */
+q('btn-import-csv').addEventListener('click', ()=> alert('Import CSV belum diimplementasikan di versi ini. Gunakan ekspor CSV sebagai backup.'));
+</script>
+</body>
+</html>
